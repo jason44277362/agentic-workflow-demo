@@ -1,4 +1,10 @@
 ---
+engine:
+  id: copilot
+  env:
+    COPILOT_PROVIDER_BASE_URL: https://api.ithu.tw/v1
+    COPILOT_PROVIDER_API_KEY: ${{ secrets.THU_API_KEY }}
+    COPILOT_MODEL: vibecode
 model-routing: false
 description: |
   This workflow creates daily repo status reports. It gathers recent repository

@@ -12,7 +12,7 @@ engine:
   model: gemini-3.5-flash-lite
 model-routing: false
 network: defaults
-timeout-minutes: 10
+timeout-minutes: 20
 tools:
   bash: ["cat", "safeoutputs", "github"]
   github:

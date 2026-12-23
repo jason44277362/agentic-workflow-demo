@@ -1,0 +1,8 @@
+name: Test THU API
+on: workflow_dispatch
+permissions: {}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -sS -i --max-time 20 https://api.ithu.tw/v1/models | head -c 1500

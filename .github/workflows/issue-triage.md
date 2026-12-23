@@ -18,6 +18,13 @@ tools:
   github:
     toolsets: [issues]
 safe-outputs:
+  threat-detection:
+    engine:
+      id: copilot
+      env:
+        COPILOT_PROVIDER_BASE_URL: https://generativelanguage.googleapis.com/v1beta/openai
+        COPILOT_PROVIDER_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        COPILOT_MODEL: gemini-3.1-flash-lite
   add-labels:
     allowed: [bug, enhancement, question]
     max: 1

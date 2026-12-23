@@ -1,10 +1,7 @@
 ---
 engine:
-  id: copilot
-  env:
-    COPILOT_PROVIDER_BASE_URL: https://api.ithu.tw/v1
-    COPILOT_PROVIDER_API_KEY: ${{ secrets.THU_API_KEY }}
-    COPILOT_MODEL: vibecode
+  id: gemini
+  model: gemini-3.5-flash-lite
 model-routing: false
 description: |
   This workflow creates daily repo status reports. It gathers recent repository
@@ -34,6 +31,8 @@ tools:
     min-integrity: none # This workflow is allowed to examine and comment on any issues
 
 safe-outputs:
+  threat-detection:
+    engine: gemini
   mentions: false
   allowed-github-references: []
   create-issue:

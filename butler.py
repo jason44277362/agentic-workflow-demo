@@ -17,9 +17,9 @@ from datetime import datetime, timezone
 
 REPO = "jason44277362/agentic-workflow-demo"
 SUMMARY_FILE = "change-summary.lock.yml"
-SUMMARY_PREFIX = "[更新報告]"
+REPORTS = {"版本更新報告": "[更新報告]", "Repo Status": "[repo-status]"}  # 工作流程名稱：報告標題開頭
 TRIAGE_LABELS = {"bug", "enhancement", "question"}
-ROWS = 5
+ROWS = 7
 
 BG, CARD, INK, SOFT = "#14231C", "#1F3329", "#F1F4EC", "#B9C7BD"
 OK, BAD, WAIT = "#8FD3AE", "#F2A277", "#F0D58A"
@@ -60,10 +60,10 @@ def gh(*args, body=None):
 
 def load_state():
     runs = json.loads(gh(
-        "run", "list", "-R", REPO, "-L", "12", "--json",
+        "run", "list", "-R", REPO, "-L", "40", "--json",
         "databaseId,workflowName,displayTitle,status,conclusion,createdAt,updatedAt,event,url"))
     issues = json.loads(gh(
-        "issue", "list", "-R", REPO, "--state", "all", "-L", "50", "--json",
+        "issue", "list", "-R", REPO, "--state", "all", "-L", "100", "--json",
         "number,title,labels,createdAt,url"))
     return runs, issues
 
@@ -88,14 +88,26 @@ def judge(run, issues):
             return "ok", f"#{issue['number']} 已貼上 {'、'.join(sorted(labels))}", issue["url"]
         return "bad", f"#{issue['number']} 跑完了，但沒有貼標籤", issue["url"]
 
-    if run["workflowName"] == "版本更新報告":
-        made = [i for i in issues if i["title"].startswith(SUMMARY_PREFIX)
+    if run["workflowName"] in REPORTS:
+        made = [i for i in issues if i["title"].startswith(REPORTS[run["workflowName"]])
                 and run["createdAt"] <= i["createdAt"] <= run["updatedAt"]]
         if made:
             return "ok", f"報告在 #{made[0]['number']}", made[0]["url"]
         return "bad", "跑完了，但沒有產生報告", run["url"]
 
     return "ok", "流程跑完", run["url"]
+
+
+def pick(runs):
+    """每個 issue 的執行都列出；定時或手動的工作流程只留最新一次。"""
+    kept, seen = [], set()
+    for run in runs:
+        if run["event"] != "issues":
+            if run["workflowName"] in seen:
+                continue
+            seen.add(run["workflowName"])
+        kept.append(run)
+    return kept[:ROWS]
 
 
 def ago(stamp):
@@ -196,7 +208,7 @@ class Butler:
             self.foot.config(text=error)
         else:
             runs, issues = state
-            seen = [(run, *judge(run, issues)) for run in runs[:ROWS]]
+            seen = [(run, *judge(run, issues)) for run in pick(runs)]
             active = any(run["status"] != "completed" for run in runs)
             for i, (card, title, note) in enumerate(self.rows):
                 if i >= len(seen):

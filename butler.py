@@ -61,7 +61,7 @@ def gh(*args, body=None):
 def load_state():
     runs = json.loads(gh(
         "run", "list", "-R", REPO, "-L", "40", "--json",
-        "databaseId,workflowName,displayTitle,status,conclusion,createdAt,updatedAt,event,url"))
+        "databaseId,workflowName,status,conclusion,createdAt,updatedAt,event,url"))
     issues = json.loads(gh(
         "issue", "list", "-R", REPO, "--state", "all", "-L", "100", "--json",
         "number,title,labels,createdAt,url"))
@@ -69,6 +69,17 @@ def load_state():
 
 
 # ---------- 判斷結果：綠勾不代表結果正確 ----------
+
+def when(stamp):
+    return datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+
+
+def find_issue(run, issues):
+    """找出觸發這次執行的 issue：開立後兩分鐘內就會啟動，取時間最接近的。"""
+    near = [i for i in issues if not i["title"].startswith("[")
+            and 0 <= (when(run["createdAt"]) - when(i["createdAt"])).total_seconds() <= 120]
+    return max(near, key=lambda i: i["createdAt"], default=None)
+
 
 def judge(run, issues):
     """回傳（狀態, 說明, 要打開的網址）。狀態是 ok、bad 或 wait。"""
@@ -78,11 +89,9 @@ def judge(run, issues):
         return "bad", "執行失敗", run["url"]
 
     if run["event"] == "issues":
-        same = [i for i in issues
-                if i["title"] == run["displayTitle"] and i["createdAt"] <= run["createdAt"]]
-        if not same:
-            return "ok", "流程跑完，找不到對應的 issue", run["url"]
-        issue = max(same, key=lambda i: i["createdAt"])
+        issue = find_issue(run, issues)
+        if issue is None:
+            return "bad", "跑完了，但找不到對應的 issue", run["url"]
         labels = TRIAGE_LABELS & {l["name"] for l in issue["labels"]}
         if labels:
             return "ok", f"#{issue['number']} 已貼上 {'、'.join(sorted(labels))}", issue["url"]
@@ -111,8 +120,7 @@ def pick(runs):
 
 
 def ago(stamp):
-    then = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
-    minutes = int((datetime.now(timezone.utc) - then).total_seconds() // 60)
+    minutes = int((datetime.now(timezone.utc) - when(stamp)).total_seconds() // 60)
     if minutes < 1:
         return "剛剛"
     if minutes < 60:
@@ -216,7 +224,8 @@ class Butler:
                     note.config(text="")
                     continue
                 run, kind, text, url = seen[i]
-                name = run["displayTitle"] if run["event"] == "issues" else run["workflowName"]
+                issue = find_issue(run, issues) if run["event"] == "issues" else None
+                name = issue["title"] if issue else run["workflowName"]
                 mark, color = {"ok": ("✓", OK), "bad": ("✗", BAD), "wait": ("…", WAIT)}[kind]
                 title.config(text=name if len(name) <= 24 else name[:23] + "…")
                 note.config(text=f"{mark} {text}　{ago(run['createdAt'])}", fg=color)
